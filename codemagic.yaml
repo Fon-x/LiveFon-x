@@ -6,6 +6,7 @@ workflows:
     scripts:
       - name: Build Unsigned App
         script: |
+          set -o pipefail
           xcodebuild clean build \
             -project LiveContainer.xcodeproj \
             -scheme LiveContainer \
@@ -14,7 +15,7 @@ workflows:
             -derivedDataPath build \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:"
       - name: Package IPA
         script: |
           mkdir -p Payload
