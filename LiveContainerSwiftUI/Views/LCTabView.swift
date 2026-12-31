@@ -34,7 +34,9 @@ struct LCTabView: View {
                     }
                     .badge(sharedModel.tabBadges[tab.id].map { Text(verbatim: $0) })
                     .tag(tab.id)
-            }FonStudioHubView()
+            }
+            FonStudioHubView(
+            )
     .tabItem {
         Label("Студия", systemImage: "sparkles.rectangle.stack")
     }
@@ -427,3 +429,9 @@ struct FonDialerTab: View {
                     if let d = try? PropertyListSerialization.data(fromPropertyList: ["Name": name, "Icon": icon], format: .xml, options: 0) { try? d.write(to: out); outURL = out }
                 }
                 .bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal)
+                if let outURL { ShareLink(item: outURL) { Text("СОХРАНИТЬ .DIALTHM").bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal) } }
+            }
+        }
+    }
+}
+
