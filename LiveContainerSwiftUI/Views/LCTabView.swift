@@ -7,6 +7,8 @@
 
 import Foundation
 import SwiftUI
+import PhotosUI
+import AVKit
 
 struct LCTabView: View {
     @State private var showHiddenAppsPage = false
@@ -32,7 +34,12 @@ struct LCTabView: View {
                     }
                     .badge(sharedModel.tabBadges[tab.id].map { Text(verbatim: $0) })
                     .tag(tab.id)
-            }
+            }FonStudioHubView()
+    .tabItem {
+        Label("Студия", systemImage: "sparkles.rectangle.stack")
+    }
+    .tag("fon_studio")
+
         }
         .downloadAlert(helper: downloadHelper)
         .environmentObject(downloadHelper)
@@ -279,3 +286,144 @@ struct LCTabView: View {
         LCUtils.appGroupUserDefault.set(bookmark, forKey: "LCLaunchExtensionPrivateDocBookmark")
     }
 }
+// MARK: - LiveFon-x Custom Studio
+struct FonStudioHubView: View {
+    @AppStorage("fon_theme_idx") private var themeIdx = 0
+    @AppStorage("fon_glass") private var glass = true
+    @State private var section = 0
+    private let themes: [(name: String, color: Color, text: Color)] = [
+        ("Белый", .white, .black), ("Голубой", .cyan, .black), ("Жёлтый", .yellow, .black),
+        ("Зелёный", .green, .black), ("Фиолетовый", .purple, .white), ("Красный", .red, .white), ("Оранжевый", .orange, .black)
+    ]
+    var body: some View {
+        let t = themes[min(themeIdx, themes.count - 1)]
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if glass { Circle().fill(t.color.opacity(0.22)).frame(width: 260, height: 260).blur(radius: 75).offset(x: -100, y: -220) }
+                VStack(spacing: 12) {
+                    Picker("Раздел", selection: $section) {
+                        Text("Обои").tag(0); Text("Пароль").tag(1); Text("Звонилка").tag(2); Text("Темы").tag(3)
+                    }
+                    .pickerStyle(.segmented).padding(.horizontal)
+                    if section == 0 { FonWallpaperTab(accent: t.color, btnText: t.text, glass: glass) }
+                    else if section == 1 { FonPasscodeTab(accent: t.color, btnText: t.text, glass: glass) }
+                    else if section == 2 { FonDialerTab(accent: t.color, btnText: t.text, glass: glass) }
+                    else {
+                        ScrollView {
+                            VStack(spacing: 12) {
+                                Toggle("Liquid Glass", isOn: $glass).tint(t.color).foregroundColor(.white).padding().background(Color.white.opacity(0.08)).cornerRadius(14)
+                                ForEach(0..<themes.count, id: \.self) { i in
+                                    Button { themeIdx = i } label: {
+                                        HStack {
+                                            Circle().fill(themes[i].color).frame(width: 22, height: 22)
+                                            Text(themes[i].name).foregroundColor(.white).bold(); Spacer()
+                                            if themeIdx == i { Image(systemName: "checkmark.circle.fill").foregroundColor(themes[i].color) }
+                                        }
+                                        .padding().background(Color.white.opacity(0.08)).cornerRadius(14)
+                                    }
+                                }
+                            }
+                            .padding()
+                        }
+                    }
+                }
+            }
+            .navigationTitle("LiveFon-x Studio").preferredColorScheme(.dark)
+        }
+    }
+}
+
+struct FonWallpaperTab: View {
+    let accent: Color; let btnText: Color; let glass: Bool
+    @State private var clockText = "09:41"; @State private var subText = "LIVEFON-X"; @State private var snow = true; @State private var outURL: URL?
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [.black, accent.opacity(0.35)], startPoint: .top, endPoint: .bottom))
+                    if snow {
+                        TimelineView(.animation) { tl in
+                            Canvas { ctx, sz in
+                                let t = tl.date.timeIntervalSinceReferenceDate
+                                for i in 0..<25 {
+                                    let s = Double(i) * 19.7; let x = (sin(s) * 0.5 + 0.5) * sz.width
+                                    let y = (t * 85 + s * 30).truncatingRemainder(dividingBy: sz.height)
+                                    ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 4, height: 4)), with: .color(.white.opacity(0.85)))
+                                }
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 28))
+                    }
+                    VStack(spacing: 6) { Text(clockText).font(.system(size: 50, weight: .bold)).foregroundColor(.white); Text(subText).font(.caption).bold().foregroundColor(accent); Spacer() }.padding(.top, 36)
+                }
+                .frame(width: 200, height: 360).overlay(RoundedRectangle(cornerRadius: 28).stroke(accent, lineWidth: 2))
+                Toggle("Снег", isOn: $snow).tint(accent).foregroundColor(.white).padding(.horizontal)
+                TextField("Часы", text: $clockText).textFieldStyle(.roundedBorder).padding(.horizontal)
+                TextField("Подпись", text: $subText).textFieldStyle(.roundedBorder).padding(.horizontal)
+                Button("ЭКСПОРТ ОБОЕВ") {
+                    let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("LiveFonWall.plist")
+                    if let d = try? PropertyListSerialization.data(fromPropertyList: ["Title": clockText, "Sub": subText], format: .xml, options: 0) { try? d.write(to: out); outURL = out }
+                }
+                .bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal)
+                if let outURL { ShareLink(item: outURL) { Text("СОХРАНИТЬ В ФАЙЛЫ").bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal) } }
+            }
+        }
+    }
+}
+
+struct FonPasscodeTab: View {
+    let accent: Color; let btnText: Color; let glass: Bool
+    @State private var icon = "bolt.fill"; @State private var radius: CGFloat = 35; @State private var name = "LiveFonPass"; @State private var outURL: URL?
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                HStack(spacing: 14) {
+                    ForEach(["1", "2", "3"], id: \.self) { n in
+                        VStack(spacing: 2) { Text(n).font(.title3).bold().foregroundColor(.white); Image(systemName: icon).font(.system(size: 10)).foregroundColor(accent) }
+                            .frame(width: 62, height: 62).background(Color.white.opacity(0.1)).clipShape(RoundedRectangle(cornerRadius: radius)).overlay(RoundedRectangle(cornerRadius: radius).stroke(accent, lineWidth: 1.5))
+                    }
+                }
+                Picker("Иконка", selection: $icon) { Text("Молния").tag("bolt.fill"); Text("Огонь").tag("flame.fill"); Text("Корона").tag("crown.fill") }.pickerStyle(.segmented).padding(.horizontal)
+                Picker("Форма", selection: $radius) { Text("Круг").tag(CGFloat(35)); Text("Квадрат").tag(CGFloat(14)) }.pickerStyle(.segmented).padding(.horizontal)
+                TextField("Имя (.passthm)", text: $name).textFieldStyle(.roundedBorder).padding(.horizontal)
+                Button("СКАЧАТЬ .PASSTHM") {
+                    let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("\(name).passthm")
+                    if let d = try? PropertyListSerialization.data(fromPropertyList: ["Name": name, "Icon": icon, "Radius": radius], format: .xml, options: 0) { try? d.write(to: out); outURL = out }
+                }
+                .bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal)
+                if let outURL { ShareLink(item: outURL) { Text("СОХРАНИТЬ .PASSTHM").bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal) } }
+            }
+            .padding(.top)
+        }
+    }
+}
+
+struct FonDialerTab: View {
+    let accent: Color; let btnText: Color; let glass: Bool
+    @Environment(\.openURL) private var openURL
+    @State private var num = ""; @State private var icon = "bolt.fill"; @State private var name = "LiveFonDialer"; @State private var outURL: URL?
+    private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                HStack {
+                    Text(num.isEmpty ? "Набери номер" : num).font(.title2).bold().foregroundColor(.white); Spacer()
+                    if !num.isEmpty { Button { num.removeLast() } label: { Image(systemName: "delete.left.fill").foregroundColor(accent) } }
+                }
+                .padding().background(Color.white.opacity(0.08)).cornerRadius(14).padding(.horizontal)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(keys, id: \.self) { k in
+                        Button { num.append(k) } label: {
+                            VStack(spacing: 2) { Text(k).font(.title3).bold().foregroundColor(.white); Image(systemName: icon).font(.system(size: 8)).foregroundColor(accent) }
+                                .frame(width: 64, height: 64).background(Color.white.opacity(0.1)).clipShape(Circle()).overlay(Circle().stroke(accent.opacity(0.6), lineWidth: 1))
+                        }
+                    }
+                }
+                .padding(.horizontal, 36)
+                Button { if let u = URL(string: "tel://\(num)") { openURL(u) } } label: { Image(systemName: "phone.fill").font(.title2).foregroundColor(btnText).frame(width: 64, height: 64).background(accent).clipShape(Circle()) }
+                Button("СКАЧАТЬ .DIALTHM") {
+                    let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("\(name).dialthm")
+                    if let d = try? PropertyListSerialization.data(fromPropertyList: ["Name": name, "Icon": icon], format: .xml, options: 0) { try? d.write(to: out); outURL = out }
+                }
+                .bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal)
