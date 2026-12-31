@@ -402,36 +402,35 @@ struct FonPasscodeTab: View {
 }
 
 struct FonDialerTab: View {
-    let accent: Color; let btnText: Color; let glass: Bool
+    let accent: Color; let btnText: Color
     @Environment(\.openURL) private var openURL
-    @State private var num = ""; @State private var icon = "bolt.fill"; @State private var name = "LiveFonDialer"; @State private var outURL: URL?
+    @State private var num = ""; @State private var icon = "bolt.fill"; @State private var name = "LiveFonDialer"; @State private var saved = ""
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 HStack {
-                    Text(num.isEmpty ? "Набери номер" : num).font(.title2).bold().foregroundColor(.white); Spacer()
+                    Text(num.isEmpty ? "Набери номер" : num).font(.title2).fontWeight(.bold).foregroundColor(.white); Spacer()
                     if !num.isEmpty { Button { num.removeLast() } label: { Image(systemName: "delete.left.fill").foregroundColor(accent) } }
                 }
                 .padding().background(Color.white.opacity(0.08)).cornerRadius(14).padding(.horizontal)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(keys, id: \.self) { k in
                         Button { num.append(k) } label: {
-                            VStack(spacing: 2) { Text(k).font(.title3).bold().foregroundColor(.white); Image(systemName: icon).font(.system(size: 8)).foregroundColor(accent) }
+                            VStack(spacing: 2) { Text(k).font(.title3).fontWeight(.bold).foregroundColor(.white); Image(systemName: icon).font(.system(size: 8)).foregroundColor(accent) }
                                 .frame(width: 64, height: 64).background(Color.white.opacity(0.1)).clipShape(Circle()).overlay(Circle().stroke(accent.opacity(0.6), lineWidth: 1))
                         }
                     }
                 }
                 .padding(.horizontal, 36)
                 Button { if let u = URL(string: "tel://\(num)") { openURL(u) } } label: { Image(systemName: "phone.fill").font(.title2).foregroundColor(btnText).frame(width: 64, height: 64).background(accent).clipShape(Circle()) }
-                Button("СКАЧАТЬ .DIALTHM") {
+                Button("СОХРАНИТЬ .DIALTHM В ФАЙЛЫ") {
                     let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("\(name).dialthm")
-                    if let d = try? PropertyListSerialization.data(fromPropertyList: ["Name": name, "Icon": icon], format: .xml, options: 0) { try? d.write(to: out); outURL = out }
+                    if let d = try? PropertyListSerialization.data(fromPropertyList: ["Name": name, "Icon": icon], format: .xml, options: 0) { try? d.write(to: out); saved = "Сохранено: Файлы -> LiveFon-x -> \(name).dialthm" }
                 }
-                .bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal)
-                if let outURL { ShareLink(item: outURL) { Text("СОХРАНИТЬ .DIALTHM").bold().foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal) } }
+                .font(.headline).foregroundColor(btnText).frame(maxWidth: .infinity).padding().background(accent).cornerRadius(14).padding(.horizontal)
+                if !saved.isEmpty { Text(saved).font(.caption).foregroundColor(accent) }
             }
         }
     }
 }
-
